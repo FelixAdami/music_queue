@@ -2,7 +2,9 @@ const express = require("express");
 const mongoose = require("mongoose");
 const Room = require("../models/Room");
 const Song = require("../models/Song");
-const { getSpotifyPlaybackStatus } = require("../services/spotifyPlayback");
+const {
+  getSpotifyPlaybackStatus,
+} = require("../../../playback-logic/services/spotifyPlayback");
 
 const router = express.Router();
 

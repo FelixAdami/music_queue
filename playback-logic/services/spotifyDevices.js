@@ -1,4 +1,3 @@
-
 const { getValidAccessToken } = require("../utils/spotifyAuth");
 
 const SPOTIFY_API = "https://api.spotify.com/v1/me/player";
@@ -28,12 +27,10 @@ async function findSpotifyDevice(spotifyUserId) {
   const devices = await getSpotifyDevices(spotifyUserId);
 
   const usableDevices = devices.filter(
-    (device) => device.id && !device.is_restricted
+    (device) => device.id && !device.is_restricted,
   );
 
-  const activeDevice = usableDevices.find(
-    (device) => device.is_active
-  );
+  const activeDevice = usableDevices.find((device) => device.is_active);
 
   return activeDevice ?? usableDevices[0] ?? null;
 }

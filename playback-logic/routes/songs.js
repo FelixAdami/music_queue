@@ -1,6 +1,6 @@
 const express = require("express");
 const mongoose = require("mongoose");
-const Room = require("../models/Room");
+const Room = require("../../music-queue/backend/models/Room");
 const Song = require("../models/Song");
 const { getValidAccessToken } = require("../utils/spotifyAuth");
 const { playNextSong } = require("../services/queuePlayback");
@@ -187,10 +187,10 @@ router.delete("/:id/songs/:songId", async (req, res) => {
     }
 
     const deletedSong = await Song.findOneAndDelete({
-  _id: songId,
-  roomId: id,
-  playedAt: null,
-});
+      _id: songId,
+      roomId: id,
+      playedAt: null,
+    });
 
     if (!deletedSong) {
       return res.status(404).json({
@@ -228,8 +228,7 @@ router.patch("/:id/songs/reorder", async (req, res) => {
       songIds.length === 0 ||
       !songIds.every(
         (songId) =>
-          typeof songId === "string" &&
-          mongoose.isValidObjectId(songId),
+          typeof songId === "string" && mongoose.isValidObjectId(songId),
       ) ||
       new Set(songIds).size !== songIds.length
     ) {
@@ -263,9 +262,7 @@ router.patch("/:id/songs/reorder", async (req, res) => {
       ...genreFilter,
     });
 
-    const existingIds = new Set(
-      songs.map((song) => song._id.toString()),
-    );
+    const existingIds = new Set(songs.map((song) => song._id.toString()));
 
     if (
       songIds.length !== songs.length ||

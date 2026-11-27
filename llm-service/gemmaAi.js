@@ -25,9 +25,6 @@ const GENRE_CLASSIFICATION_PROMPT = [
 
 async function askGemma(input) {
   const headers = { "Content-Type": "application/json" };
-  if (process.env.LM_STUDIO_API_TOKEN) {
-    headers.Authorization = "Bearer " + process.env.LM_STUDIO_API_TOKEN;
-  }
 
   const response = await fetch(baseUrl + "/api/v1/chat", {
     method: "POST",

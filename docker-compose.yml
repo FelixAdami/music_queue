@@ -15,6 +15,7 @@ services:
       NODE_ENV: production
       PORT: 3000
       GENRE_SERVICE_URL: http://genre-service:3001
+
     depends_on:
       genre-service:
         condition: service_healthy
@@ -29,12 +30,46 @@ services:
       PORT: 3001
       LM_STUDIO_URL: ${LM_STUDIO_URL:-http://host.docker.internal:1234}
       LM_STUDIO_MODEL: ${LM_STUDIO_MODEL:-google/gemma-4-e2b}
-      LM_STUDIO_API_TOKEN: ${LM_STUDIO_API_TOKEN:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3001/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  playback-logic:
+    build:
+      context: ./playback-logic
+      dockerfile: Dockerfile
+    environment:
+      NODE_ENV: production
+      PORT: 3002
+      SPOTIFY_CLIENT_ID: 77b0afca2f1a445ead80977a25fc9296
+      SPOTIFY_CLIENT_SECRET: 89e27c35aa67499490cb2cded6a376ac
+      SPOTIFY_REDIRECT_URI: http://127.0.0.1:3000/auth/callback
+      TOKEN_ENCRYPTION_KEY: ef91d9a7c09c9a501930cb623bf13c00da0bedb75606d8eb0d3f233d4b3d78af
+      MONGODB_URI: mongodb+srv://felixxadami_db_user:123music525@cluster0.rxvl40r.mongodb.net/music_queue?appName=Cluster0
+      GENRE_SERVICE_URL: http://127.0.0.1:3001
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3002/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
       interval: 30s
       timeout: 5s
       retries: 3

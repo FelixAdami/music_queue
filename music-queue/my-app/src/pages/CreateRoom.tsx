@@ -37,7 +37,11 @@ function CreateRoom() {
   const [checkingSpotify, setCheckingSpotify] = useState(true);
   const [roomName, setRoomName] = useState("");
   const [creatingRoom, setCreatingRoom] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(() =>
+    searchParams.get("spotify") === "denied"
+      ? "Spotify connection was cancelled. Connect Spotify to host a room."
+      : "",
+  );
   const [selectedGenres, setSelectedGenres] = useState<string[]>([]);
 
   // Funtion for toggle selection of genres
@@ -51,12 +55,6 @@ function CreateRoom() {
 
   useEffect(() => {
     let isCurrentRequest = true;
-
-    if (searchParams.get("spotify") === "denied") {
-      setError(
-        "Spotify connection was cancelled. Connect Spotify to host a room.",
-      );
-    }
 
     getCurrentSpotifyUser()
       .then((user) => {

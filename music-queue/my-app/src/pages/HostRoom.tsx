@@ -50,17 +50,8 @@ function HostRoom() {
     let isCurrentRequest = true;
 
     if (!roomId) {
-      setHostCheck({
-        roomId: currentRoomId,
-        status: "error",
-        message: "Room ID is missing.",
-      });
-      return () => {
-        isCurrentRequest = false;
-      };
+      return;
     }
-
-    setHostCheck({ roomId, status: "loading" });
 
     getRoomHostStatus(roomId)
       .then(({ roomName, allowedGenres }) => {
@@ -88,6 +79,14 @@ function HostRoom() {
     };
   }, [roomId, currentRoomId]);
 
+  const visibleHostCheck: HostCheck = roomId
+    ? hostCheck
+    : {
+        roomId: currentRoomId,
+        status: "error",
+        message: "Room ID is missing.",
+      };
+
   async function handleEndSession() {
     if (!currentRoomId || endingSession) return;
 
@@ -112,7 +111,10 @@ function HostRoom() {
     }
   }
 
-  if (hostCheck.roomId !== currentRoomId || hostCheck.status === "loading") {
+  if (
+    visibleHostCheck.roomId !== currentRoomId ||
+    visibleHostCheck.status === "loading"
+  ) {
     return (
       <main className="app-page host-room-page">
         <div className="host-room-shell">
@@ -129,7 +131,7 @@ function HostRoom() {
     );
   }
 
-  if (hostCheck.status === "error") {
+  if (visibleHostCheck.status === "error") {
     return (
       <main className="app-page host-room-page">
         <div className="host-room-shell">
@@ -142,7 +144,7 @@ function HostRoom() {
               Unable to open host dashboard
             </h1>
             <p className="host-room-error" role="alert">
-              {hostCheck.message}
+              {visibleHostCheck.message}
             </p>
             <Link className="app-pill-link host-room-home-link" to="/">
               Return to the home page
@@ -159,11 +161,11 @@ function HostRoom() {
         <header className="app-surface app-surface--bordered host-room-header">
           <div>
             <p className="app-eyebrow host-room-eyebrow">Room control</p>
-            <h1 className="app-display-title">{hostCheck.roomName}</h1>
+            <h1 className="app-display-title">{visibleHostCheck.roomName}</h1>
 
             <div className="genre-options d-flex flex-wrap gap-2">
-              {hostCheck.allowedGenres.length > 0 ? (
-                hostCheck.allowedGenres.map((genre) => (
+              {visibleHostCheck.allowedGenres.length > 0 ? (
+                visibleHostCheck.allowedGenres.map((genre) => (
                   <span key={genre} className="genre-option selected">
                     {genre
                       .split(" ")
@@ -215,7 +217,7 @@ function HostRoom() {
                 <p className="app-eyebrow host-room-eyebrow">Playback</p>
                 <h2 id="host-current-heading">Currently playing</h2>
               </div>
-              <CurrentSong roomId={currentRoomId} />
+              <CurrentSong key={currentRoomId} roomId={currentRoomId} />
             </section>
 
             <div className="host-room-lower-grid">

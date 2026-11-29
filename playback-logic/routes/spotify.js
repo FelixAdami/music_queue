@@ -7,19 +7,6 @@ const { sendApiError } = require("../utils/apiError");
 
 const router = express.Router();
 
-// could be deleted - never referenced
-function getFrontendUrl(path) {
-  const frontendOrigin = (
-    process.env.FRONTEND_URL ||
-    process.env.FRONTEND_ORIGINS ||
-    "http://localhost:5173"
-  )
-    .split(",")[0]
-    .trim();
-
-  return new URL(path, frontendOrigin).toString();
-}
-
 // 1. Redirect user to Spotify login
 router.get("/login", (req, res) => {
   const state = crypto.randomBytes(16).toString("hex");

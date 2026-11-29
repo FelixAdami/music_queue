@@ -1,6 +1,6 @@
 const express = require("express");
 const mongoose = require("mongoose");
-const Room = require("../../music-queue/backend/models/Room");
+const { Room } = require("../services/sessionClient");
 const Song = require("../models/Song");
 const { getValidAccessToken } = require("../utils/spotifyAuth");
 const { playNextSong } = require("../services/queuePlayback");

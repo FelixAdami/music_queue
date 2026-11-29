@@ -1,4 +1,4 @@
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "").replace(
+const API_GATEWAY_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "").replace(
   /\/$/,
   "",
 );
@@ -49,7 +49,7 @@ export class ApiError extends Error {
 }
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await fetch(`${API_GATEWAY_BASE_URL}${path}`, {
     ...init,
     credentials: "include",
     headers: {
@@ -112,7 +112,7 @@ export function endRoomSession(roomId: string) {
 }
 
 export function startSpotifyLogin() {
-  window.location.assign(`${API_BASE_URL}/api/spotify/login`);
+  window.location.assign(`${API_GATEWAY_BASE_URL}/api/spotify/login`);
 }
 
 export type Song = {

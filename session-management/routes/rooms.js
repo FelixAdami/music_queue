@@ -1,10 +1,10 @@
 const express = require("express");
 const mongoose = require("mongoose");
 const Room = require("../models/Room");
-const Song = require("../models/Song");
 const {
-  getSpotifyPlaybackStatus,
-} = require("../../../playback-logic/services/spotifyPlayback");
+  getPlaybackStatus,
+  deleteRoomSongs,
+} = require("../services/playbackClient");
 
 const router = express.Router();
 
@@ -198,7 +198,7 @@ router.get(
     try {
       const room = req.room;
 
-      const playback = await getSpotifyPlaybackStatus(room.hostSpotifyId);
+      const playback = await getPlaybackStatus(room.hostSpotifyId);
 
       const isCurrentTrack = Boolean(
         room.currentSongId &&
@@ -229,15 +229,11 @@ router.delete("/:id", requireSpotifyAuth, requireRoomHost, async (req, res) => {
   try {
     const roomId = req.room._id;
 
-    // Remove the room first so it is no longer monitored
-    // and no new songs can be added to it.
+    await deleteRoomSongs(roomId.toString());
     await Room.deleteOne({
       _id: roomId,
       hostSpotifyId: req.session.spotifyUserId,
     });
-
-    // Remove all songs belonging to this room.
-    await Song.deleteMany({ roomId });
 
     return res.status(200).json({
       message: "Session ended successfully",

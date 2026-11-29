@@ -29,10 +29,6 @@ function CurrentSong({ roomId }: Props) {
     let active = true;
     let fetching = false;
 
-    setSong(null);
-    setStatus(null);
-    setError("");
-
     async function refresh() {
       if (fetching || actionInProgress.current) return;
 

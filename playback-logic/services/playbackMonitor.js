@@ -1,7 +1,7 @@
 
 const { getSpotifyPlaybackStatus } = require("./spotifyPlayback");
 const { playNextSong } = require("./queuePlayback");
-const Room = require("../models/Room");
+const { Room } = require("./sessionClient");
 
 const playbackStates = new Map();
 const switchingRooms = new Set();

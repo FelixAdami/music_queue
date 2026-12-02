@@ -8,35 +8,63 @@ const spotifyRoutes = require("./routes/spotify");
 const searchRoutes = require("./routes/spotifySearch");
 const songRoutes = require("./routes/songs");
 const internalRoutes = require("./routes/internal");
+const tunnelRoutes = require("./routes/tunnel");
 const { Room } = require("./services/sessionClient");
 const { checkRoomPlayback } = require("./services/playbackMonitor");
 const app = express();
 const PORT = Number(process.env.PORT) || 3002;
 const MONGODB_URI = process.env.PLAYBACK_MONGODB_URI || process.env.MONGODB_URI;
-const SESSION_MONGODB_URI = process.env.SESSION_MONGODB_URI || process.env.MONGODB_URI;
+const SESSION_MONGODB_URI =
+  process.env.SESSION_MONGODB_URI || process.env.MONGODB_URI;
 const SESSION_SECRET = process.env.SESSION_SECRET;
 if (!SESSION_SECRET) throw new Error("SESSION_SECRET is missing");
 if (process.env.NODE_ENV === "production") app.set("trust proxy", 1);
 app.use(express.json({ limit: "1mb" }));
-app.use(session({
-  name: "music_queue.sid", secret: SESSION_SECRET, resave: false, saveUninitialized: false,
-  store: MongoStore.create({ mongoUrl: SESSION_MONGODB_URI, collectionName: process.env.SESSION_COLLECTION || "sessions" }),
-  cookie: { httpOnly: true, secure: process.env.COOKIE_SECURE === "true", sameSite: process.env.COOKIE_SECURE === "true" ? "none" : "lax", maxAge: 24 * 60 * 60 * 1000 },
-}));
+app.use(
+  session({
+    name: "music_queue.sid",
+    secret: SESSION_SECRET,
+    resave: false,
+    saveUninitialized: false,
+    store: MongoStore.create({
+      mongoUrl: SESSION_MONGODB_URI,
+      collectionName: process.env.SESSION_COLLECTION || "sessions",
+    }),
+    cookie: {
+      httpOnly: true,
+      secure: process.env.COOKIE_SECURE === "true",
+      sameSite: process.env.COOKIE_SECURE === "true" ? "none" : "lax",
+      maxAge: 24 * 60 * 60 * 1000,
+    },
+  }),
+);
 app.get("/health", (_req, res) => {
   const ready = mongoose.connection.readyState === 1;
-  return res.status(ready ? 200 : 503).json({ status: ready ? "ok" : "starting", service: "playback-service", database: ready ? "connected" : "disconnected" });
+  return res.status(ready ? 200 : 503).json({
+    status: ready ? "ok" : "starting",
+    service: "playback-service",
+    database: ready ? "connected" : "disconnected",
+  });
 });
 app.use("/internal/v1", internalRoutes);
+app.use("/api/tunnel", tunnelRoutes);
 app.use("/api/rooms", songRoutes);
 app.use("/auth", spotifyRoutes);
 app.use("/api/spotify", spotifyRoutes);
 app.use("/api/spotify", searchRoutes);
-app.use((_req, res) => res.status(404).json({ error: "Not found", code: "NOT_FOUND" }));
+app.use((_req, res) =>
+  res.status(404).json({ error: "Not found", code: "NOT_FOUND" }),
+);
 app.use((error, _req, res, _next) => {
   console.error("Playback service request failed:", error.message);
   if (res.headersSent) return;
-  return res.status(error.statusCode || 500).json({ error: error.statusCode && error.statusCode < 500 ? error.message : "Playback service request failed", code: error.code || "INTERNAL_ERROR" });
+  return res.status(error.statusCode || 500).json({
+    error:
+      error.statusCode && error.statusCode < 500
+        ? error.message
+        : "Playback service request failed",
+    code: error.code || "INTERNAL_ERROR",
+  });
 });
 let httpServer;
 let monitorTimer;
@@ -44,13 +72,19 @@ let monitorRunning = false;
 async function monitorPlayback() {
   if (monitorRunning) return;
   monitorRunning = true;
-  try { for (const room of await Room.find()) await checkRoomPlayback(room); }
-  catch (error) { console.error("Playback monitor cycle failed:", error.message); }
-  finally { monitorRunning = false; }
+  try {
+    for (const room of await Room.find()) await checkRoomPlayback(room);
+  } catch (error) {
+    console.error("Playback monitor cycle failed:", error.message);
+  } finally {
+    monitorRunning = false;
+  }
 }
 async function startServer() {
-  if (!MONGODB_URI || !SESSION_MONGODB_URI) throw new Error("MongoDB configuration is missing");
-  if (!process.env.INTERNAL_SERVICE_TOKEN) throw new Error("INTERNAL_SERVICE_TOKEN is missing");
+  if (!MONGODB_URI || !SESSION_MONGODB_URI)
+    throw new Error("MongoDB configuration is missing");
+  if (!process.env.INTERNAL_SERVICE_TOKEN)
+    throw new Error("INTERNAL_SERVICE_TOKEN is missing");
   await mongoose.connect(MONGODB_URI);
   await new Promise((resolve, reject) => {
     httpServer = app.listen(PORT, "0.0.0.0", resolve);

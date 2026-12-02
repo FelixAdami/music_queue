@@ -59,6 +59,15 @@ async function getAppAccessToken() {
 
 // Search Spotify tracks
 router.get("/search", async (req, res) => {
+  if (
+    req.get("X-Public-Request") === "1" &&
+    !req.session?.joinedRoomId
+  ) {
+    return res.status(403).json({
+      error: "Please join a room first",
+    });
+  }
+
   try {
     const q = req.query.q;
 

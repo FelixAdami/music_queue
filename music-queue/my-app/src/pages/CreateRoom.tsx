@@ -43,8 +43,8 @@ function CreateRoom() {
       : "",
   );
   const [selectedGenres, setSelectedGenres] = useState<string[]>([]);
+  const [smartQueueEnabled, setSmartQueueEnabled] = useState(false);
 
-  // Funtion for toggle selection of genres
   function toggleGenre(genre: string) {
     setSelectedGenres((currentGenres) =>
       currentGenres.includes(genre)
@@ -66,6 +66,7 @@ function CreateRoom() {
         if (!isCurrentRequest) return;
 
         setSpotifyUser(null);
+
         if (
           !(requestError instanceof ApiError && requestError.status === 401)
         ) {
@@ -92,14 +93,21 @@ function CreateRoom() {
     setError("");
 
     const trimmedName = roomName.trim();
+
     if (!trimmedName) {
       setError("Enter a party name before creating the room.");
       return;
     }
 
     setCreatingRoom(true);
+
     try {
-      const room = await createRoom(trimmedName, selectedGenres);
+      const room = await createRoom(
+        trimmedName,
+        selectedGenres,
+        smartQueueEnabled,
+      );
+
       navigate(`/room/${encodeURIComponent(room._id)}`);
     } catch (requestError) {
       setError(
@@ -120,10 +128,14 @@ function CreateRoom() {
             className="app-surface create-room-card"
             aria-labelledby="create-room-title"
           >
-            <p className="app-eyebrow create-room-eyebrow">Spotify setup</p>
+            <p className="app-eyebrow create-room-eyebrow">
+              Spotify setup
+            </p>
+
             <h1 id="create-room-title" className="app-display-title">
               Create a music room
             </h1>
+
             <p className="create-room-status" role="status">
               Checking your Spotify connection...
             </p>
@@ -140,7 +152,10 @@ function CreateRoom() {
           className="app-surface create-room-card"
           aria-labelledby="create-room-title"
         >
-          <p className="app-eyebrow create-room-eyebrow">Spotify setup</p>
+          <p className="app-eyebrow create-room-eyebrow">
+            Spotify setup
+          </p>
+
           <h1 id="create-room-title" className="app-display-title">
             Create a music room
           </h1>
@@ -154,6 +169,7 @@ function CreateRoom() {
           {!spotifyUser ? (
             <div className="create-room-body">
               <p>Connect Spotify to create and host a room.</p>
+
               <button
                 className="create-room-button"
                 type="button"
@@ -168,8 +184,13 @@ function CreateRoom() {
                 Connected to Spotify as{" "}
                 {spotifyUser.displayName || spotifyUser.id}.
               </p>
-              <form className="create-room-form" onSubmit={handleCreateRoom}>
+
+              <form
+                className="create-room-form"
+                onSubmit={handleCreateRoom}
+              >
                 <label htmlFor="party-name">Party name</label>
+
                 <input
                   id="party-name"
                   name="partyName"
@@ -178,6 +199,7 @@ function CreateRoom() {
                   maxLength={100}
                   required
                 />
+
                 <fieldset className="genre-selection mb-4">
                   <legend className="genre-legend mb-2">
                     Choose optional music genres
@@ -208,6 +230,41 @@ function CreateRoom() {
                     ))}
                   </div>
                 </fieldset>
+
+                {/* Smart Queue setting */}
+                <div
+                  className={`smart-queue-option ${
+                    smartQueueEnabled ? "enabled" : ""
+                  }`}
+                >
+                  <div className="smart-queue-info">
+                    <span id="smart-queue-label" className="smart-queue-title">
+                      Smart Queue
+                    </span>
+
+                    <p id="smart-queue-description">
+                      Songs requested by multiple guests move
+                      forward in the queue.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={smartQueueEnabled}
+                    aria-labelledby="smart-queue-label"
+                    aria-describedby="smart-queue-description"
+                    className={`smart-queue-switch ${
+                      smartQueueEnabled ? "active" : ""
+                    }`}
+                    onClick={() =>
+                      setSmartQueueEnabled((current) => !current)
+                    }
+                  >
+                    <span className="smart-queue-switch-thumb" />
+                  </button>
+                </div>
+
                 <button
                   className="create-room-button"
                   type="submit"

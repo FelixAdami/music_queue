@@ -60,11 +60,21 @@ async function requireRoomHost(req, res, next) {
 // 1. Create a new room
 router.post("/", requireSpotifyAuth, async (req, res) => {
   try {
-    const { name, allowedGenres = [] } = req.body;
+    const {
+      name,
+      allowedGenres = [],
+      smartQueueEnabled = false,
+    } = req.body;
 
     if (typeof name !== "string" || !name.trim()) {
       return res.status(400).json({
         error: "Room name is required",
+      });
+    }
+
+    if (typeof smartQueueEnabled !== "boolean") {
+      return res.status(400).json({
+        error: "Invalid smart queue setting",
       });
     }
 
@@ -88,6 +98,7 @@ router.post("/", requireSpotifyAuth, async (req, res) => {
       name: name.trim(),
       hostSpotifyId: req.session.spotifyUserId,
       allowedGenres: normalizedGenres,
+      smartQueueEnabled,
     });
 
     return res.status(201).json(room);
@@ -243,6 +254,39 @@ router.delete("/:id", requireSpotifyAuth, requireRoomHost, async (req, res) => {
 
     return res.status(500).json({
       error: "Failed to end session",
+    });
+  }
+});
+
+// Check whether a guest session is still active
+router.get("/:id/status", async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    res.set("Cache-Control", "no-store");
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        error: "Invalid room ID",
+      });
+    }
+
+    if (req.session?.joinedRoomId !== id) {
+      return res.status(403).json({
+        error: "Please join the room first",
+      });
+    }
+
+    const roomExists = await Room.exists({ _id: id });
+
+    return res.status(200).json({
+      active: Boolean(roomExists),
+    });
+  } catch (error) {
+    console.error("Room status error:", error);
+
+    return res.status(500).json({
+      error: "Could not check room status",
     });
   }
 });

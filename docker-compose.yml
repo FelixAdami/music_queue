@@ -7,8 +7,6 @@ services:
         VITE_PUBLIC_URL: ${VITE_PUBLIC_URL:-}
     ports:
       - "127.0.0.1:3000:3000"
-    env_file:
-      - ./music-queue/backend/.env
     environment:
       NODE_ENV: production
       PORT: 3000

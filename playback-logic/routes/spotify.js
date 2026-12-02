@@ -14,6 +14,7 @@ router.get("/login", (req, res) => {
   // Save state in a cookie for CSRF protection
   res.cookie("spotify_auth_state", state, {
     httpOnly: true,
+    secure: req.secure,
     sameSite: "lax",
     maxAge: 10 * 60 * 1000,
   });
@@ -47,6 +48,7 @@ router.get("/callback", async (req, res) => {
   // Delete state cookie after use
   res.clearCookie("spotify_auth_state", {
     httpOnly: true,
+    secure: req.secure,
     sameSite: "lax",
   });
 

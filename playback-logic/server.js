@@ -32,8 +32,8 @@ app.use(
     }),
     cookie: {
       httpOnly: true,
-      secure: process.env.COOKIE_SECURE === "true",
-      sameSite: process.env.COOKIE_SECURE === "true" ? "none" : "lax",
+      secure: "auto",
+      sameSite: "lax",
       maxAge: 24 * 60 * 60 * 1000,
     },
   }),

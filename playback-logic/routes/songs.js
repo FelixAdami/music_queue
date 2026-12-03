@@ -59,7 +59,7 @@ async function prioritizeSong(req, res, room, existingSong) {
   await mongoose.connection.transaction(async (session) => {
     updatedSong = null;
 
-    const currentRoom = await Room.findById(room._id).session(session);
+    const currentRoom = await Room.findById(room._id);
 
     if (!currentRoom) return;
 

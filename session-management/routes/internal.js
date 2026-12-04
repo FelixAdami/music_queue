@@ -21,6 +21,103 @@ function requireInternalService(req, res, next) {
   return next();
 }
 router.use(requireInternalService);
+function callSessionStore(req, method, ...args) {
+  return new Promise((resolve, reject) => {
+    req.sessionStore[method](...args, (error, value) => {
+      if (error) return reject(error);
+      return resolve(value);
+    });
+  });
+}
+function isValidSessionId(sessionId) {
+  return (
+    typeof sessionId === "string" &&
+    sessionId.length > 0 &&
+    sessionId.length <= 256
+  );
+}
+function isSessionObject(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+router.get("/sessions/:sessionId", async (req, res) => {
+  const { sessionId } = req.params;
+  if (!isValidSessionId(sessionId))
+    return res
+      .status(400)
+      .json({ error: "Invalid session ID", code: "INVALID_SESSION_ID" });
+  try {
+    const storedSession = await callSessionStore(req, "get", sessionId);
+    if (!storedSession)
+      return res
+        .status(404)
+        .json({ error: "Session not found", code: "SESSION_NOT_FOUND" });
+    return res.json({ session: storedSession });
+  } catch (error) {
+    console.error("Internal session lookup failed:", error.message);
+    return res
+      .status(500)
+      .json({ error: "Could not load session", code: "SESSION_LOOKUP_FAILED" });
+  }
+});
+router.put("/sessions/:sessionId", async (req, res) => {
+  const { sessionId } = req.params;
+  const storedSession = req.body?.session;
+  if (!isValidSessionId(sessionId))
+    return res
+      .status(400)
+      .json({ error: "Invalid session ID", code: "INVALID_SESSION_ID" });
+  if (!isSessionObject(storedSession))
+    return res
+      .status(400)
+      .json({ error: "Invalid session data", code: "INVALID_SESSION_DATA" });
+  try {
+    await callSessionStore(req, "set", sessionId, storedSession);
+    return res.status(204).end();
+  } catch (error) {
+    console.error("Internal session write failed:", error.message);
+    return res
+      .status(500)
+      .json({ error: "Could not save session", code: "SESSION_WRITE_FAILED" });
+  }
+});
+router.patch("/sessions/:sessionId", async (req, res) => {
+  const { sessionId } = req.params;
+  const storedSession = req.body?.session;
+  if (!isValidSessionId(sessionId))
+    return res
+      .status(400)
+      .json({ error: "Invalid session ID", code: "INVALID_SESSION_ID" });
+  if (!isSessionObject(storedSession))
+    return res
+      .status(400)
+      .json({ error: "Invalid session data", code: "INVALID_SESSION_DATA" });
+  try {
+    await callSessionStore(req, "touch", sessionId, storedSession);
+    return res.status(204).end();
+  } catch (error) {
+    console.error("Internal session touch failed:", error.message);
+    return res
+      .status(500)
+      .json({ error: "Could not refresh session", code: "SESSION_TOUCH_FAILED" });
+  }
+});
+router.delete("/sessions/:sessionId", async (req, res) => {
+  const { sessionId } = req.params;
+  if (!isValidSessionId(sessionId))
+    return res
+      .status(400)
+      .json({ error: "Invalid session ID", code: "INVALID_SESSION_ID" });
+  try {
+    await callSessionStore(req, "destroy", sessionId);
+    return res.status(204).end();
+  } catch (error) {
+    console.error("Internal session deletion failed:", error.message);
+    return res.status(500).json({
+      error: "Could not delete session",
+      code: "SESSION_DELETE_FAILED",
+    });
+  }
+});
 router.get("/rooms/:id", async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id))
     return res

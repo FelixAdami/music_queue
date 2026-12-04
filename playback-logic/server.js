@@ -3,22 +3,24 @@ require("dotenv").config({ path: path.join(__dirname, ".env") });
 const express = require("express");
 const mongoose = require("mongoose");
 const session = require("express-session");
-const { MongoStore } = require("connect-mongo");
+
 const spotifyRoutes = require("./routes/spotify");
 const searchRoutes = require("./routes/spotifySearch");
 const songRoutes = require("./routes/songs");
 const internalRoutes = require("./routes/internal");
 const tunnelRoutes = require("./routes/tunnel");
+
 const { Room } = require("./services/sessionClient");
+const HttpSessionStore = require("./services/httpSessionStore");
 const { checkRoomPlayback } = require("./services/playbackMonitor");
 const app = express();
 const PORT = Number(process.env.PORT) || 3002;
-const MONGODB_URI = process.env.PLAYBACK_MONGODB_URI || process.env.MONGODB_URI;
-const SESSION_MONGODB_URI =
-  process.env.SESSION_MONGODB_URI || process.env.MONGODB_URI;
+const PLAYBACK_MONGODB_URI = process.env.PLAYBACK_MONGODB_URI;
 const SESSION_SECRET = process.env.SESSION_SECRET;
+
 if (!SESSION_SECRET) throw new Error("SESSION_SECRET is missing");
 if (process.env.NODE_ENV === "production") app.set("trust proxy", 1);
+
 app.use(express.json({ limit: "1mb" }));
 app.use(
   session({
@@ -26,10 +28,7 @@ app.use(
     secret: SESSION_SECRET,
     resave: false,
     saveUninitialized: false,
-    store: MongoStore.create({
-      mongoUrl: SESSION_MONGODB_URI,
-      collectionName: process.env.SESSION_COLLECTION || "sessions",
-    }),
+    store: new HttpSessionStore(),
     cookie: {
       httpOnly: true,
       secure: "auto",
@@ -81,11 +80,11 @@ async function monitorPlayback() {
   }
 }
 async function startServer() {
-  if (!MONGODB_URI || !SESSION_MONGODB_URI)
-    throw new Error("MongoDB configuration is missing");
+  if (!PLAYBACK_MONGODB_URI)
+    throw new Error("PLAYBACK_MONGODB_URI is missing");
   if (!process.env.INTERNAL_SERVICE_TOKEN)
     throw new Error("INTERNAL_SERVICE_TOKEN is missing");
-  await mongoose.connect(MONGODB_URI);
+  await mongoose.connect(PLAYBACK_MONGODB_URI);
   await new Promise((resolve, reject) => {
     httpServer = app.listen(PORT, "0.0.0.0", resolve);
     httpServer.once("error", reject);

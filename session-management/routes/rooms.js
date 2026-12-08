@@ -60,11 +60,7 @@ async function requireRoomHost(req, res, next) {
 // 1. Create a new room
 router.post("/", requireSpotifyAuth, async (req, res) => {
   try {
-    const {
-      name,
-      allowedGenres = [],
-      smartQueueEnabled = false,
-    } = req.body;
+    const { name, allowedGenres = [], smartQueueEnabled = false } = req.body;
 
     if (typeof name !== "string" || !name.trim()) {
       return res.status(400).json({

@@ -73,9 +73,7 @@ async function prioritizeSong(req, res, room, existingSong) {
       .sort({ queuePosition: 1, addedAt: 1, _id: 1 })
       .session(session);
 
-    const index = songs.findIndex(
-      (song) => song._id.equals(existingSong._id),
-    );
+    const index = songs.findIndex((song) => song._id.equals(existingSong._id));
 
     if (index === -1) return;
 
@@ -430,6 +428,10 @@ router.post("/:id/songs/from-spotify", async (req, res) => {
       });
     }
 
+    // add local room chek here instead of http request
+    // for the local room copies - done when initially starting server
+    // then having exchange in session_management when deleting or creating rooms
+    // playback_logic is subscribed to events from session_management and updates its local copy of rooms accordingly
     const room = await Room.findById(id);
 
     if (!room) {

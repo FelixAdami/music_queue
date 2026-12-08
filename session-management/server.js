@@ -6,6 +6,7 @@ const session = require("express-session");
 const { MongoStore } = require("connect-mongo");
 const roomRoutes = require("./routes/rooms");
 const internalRoutes = require("./routes/internal");
+const roomEventPublisher = require("./services/roomEventPublisher");
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3003;
@@ -36,11 +37,14 @@ app.use(session({
 
 app.use("/internal/v1", internalRoutes);
 app.get("/health", (_req, res) => {
-  const ready = mongoose.connection.readyState === 1;
+  const databaseReady = mongoose.connection.readyState === 1;
+  const rabbitmqReady = roomEventPublisher.isConnected();
+  const ready = databaseReady && rabbitmqReady;
   return res.status(ready ? 200 : 503).json({
     status: ready ? "ok" : "starting",
     service: "session-management",
-    database: ready ? "connected" : "disconnected",
+    database: databaseReady ? "connected" : "disconnected",
+    rabbitmq: rabbitmqReady ? "connected" : "disconnected",
   });
 });
 app.use("/api/rooms", roomRoutes);
@@ -57,6 +61,7 @@ app.use((error, _req, res, _next) => {
 let httpServer;
 async function startServer() {
   await mongoose.connect(process.env.MONGODB_URI);
+  await roomEventPublisher.connect();
   await new Promise((resolve, reject) => {
     httpServer = app.listen(PORT, "0.0.0.0", resolve);
     httpServer.once("error", reject);
@@ -68,6 +73,7 @@ async function startServer() {
 async function stopServer(signal) {
   console.log("Received " + signal + "; shutting down session management");
   if (httpServer) await new Promise((resolve) => httpServer.close(resolve));
+  await roomEventPublisher.close();
   await mongoose.disconnect();
   process.exit(0);
 }

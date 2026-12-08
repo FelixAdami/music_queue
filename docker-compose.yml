@@ -41,6 +41,12 @@ services:
       - "127.0.0.1:5672:5672"
       - "127.0.0.1:15672:15672"
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
   session-management:
     build:
@@ -52,8 +58,11 @@ services:
       NODE_ENV: production
       PORT: 3003
       PLAYBACK_SERVICE_URL: http://playback-service:3002
+      RABBITMQ_URL: ${RABBITMQ_URL:-amqp://admin:admin@rabbitmq:5672}
     depends_on:
       playback-service:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
     restart: unless-stopped
     healthcheck:
@@ -106,8 +115,12 @@ services:
       PORT: 3002
       SESSION_MANAGEMENT_URL: http://session-management:3003
       GENRE_SERVICE_URL: http://genre-service:3001
+      RABBITMQ_URL: ${RABBITMQ_URL:-amqp://admin:admin@rabbitmq:5672}
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
     restart: unless-stopped
     healthcheck:
       test:

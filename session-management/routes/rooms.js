@@ -5,6 +5,7 @@ const {
   getPlaybackStatus,
   deleteRoomSongs,
 } = require("../services/playbackClient");
+const { publishRoomEvent } = require("../services/roomEventPublisher");
 
 const router = express.Router();
 
@@ -96,6 +97,17 @@ router.post("/", requireSpotifyAuth, async (req, res) => {
       allowedGenres: normalizedGenres,
       smartQueueEnabled,
     });
+
+    try {
+      await publishRoomEvent("room.created", room);
+    } catch (error) {
+      console.error("Room created but event publishing failed:", error.message);
+      return res.status(503).json({
+        error: "Room was created but its event could not be published",
+        code: "ROOM_EVENT_PUBLISH_FAILED",
+        roomId: room._id.toString(),
+      });
+    }
 
     return res.status(201).json(room);
   } catch (error) {
@@ -237,10 +249,23 @@ router.delete("/:id", requireSpotifyAuth, requireRoomHost, async (req, res) => {
     const roomId = req.room._id;
 
     await deleteRoomSongs(roomId.toString());
-    await Room.deleteOne({
+    const result = await Room.deleteOne({
       _id: roomId,
       hostSpotifyId: req.session.spotifyUserId,
     });
+
+    if (result.deletedCount > 0) {
+      try {
+        await publishRoomEvent("room.deleted", req.room);
+      } catch (error) {
+        console.error("Room deleted but event publishing failed:", error.message);
+        return res.status(503).json({
+          error: "Room was deleted but its event could not be published",
+          code: "ROOM_EVENT_PUBLISH_FAILED",
+          roomId: roomId.toString(),
+        });
+      }
+    }
 
     return res.status(200).json({
       message: "Session ended successfully",

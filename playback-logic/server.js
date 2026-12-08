@@ -13,6 +13,7 @@ const tunnelRoutes = require("./routes/tunnel");
 const { Room } = require("./services/sessionClient");
 const HttpSessionStore = require("./services/httpSessionStore");
 const { checkRoomPlayback } = require("./services/playbackMonitor");
+const roomEventSubscriber = require("./services/roomEventSubscriber");
 const app = express();
 const PORT = Number(process.env.PORT) || 3002;
 const PLAYBACK_MONGODB_URI = process.env.PLAYBACK_MONGODB_URI;
@@ -38,11 +39,14 @@ app.use(
   }),
 );
 app.get("/health", (_req, res) => {
-  const ready = mongoose.connection.readyState === 1;
+  const databaseReady = mongoose.connection.readyState === 1;
+  const rabbitmqReady = roomEventSubscriber.isConnected();
+  const ready = databaseReady && rabbitmqReady;
   return res.status(ready ? 200 : 503).json({
     status: ready ? "ok" : "starting",
     service: "playback-service",
-    database: ready ? "connected" : "disconnected",
+    database: databaseReady ? "connected" : "disconnected",
+    rabbitmq: rabbitmqReady ? "connected" : "disconnected",
   });
 });
 app.use("/internal/v1", internalRoutes);
@@ -85,6 +89,7 @@ async function startServer() {
   if (!process.env.INTERNAL_SERVICE_TOKEN)
     throw new Error("INTERNAL_SERVICE_TOKEN is missing");
   await mongoose.connect(PLAYBACK_MONGODB_URI);
+  await roomEventSubscriber.connect();
   await new Promise((resolve, reject) => {
     httpServer = app.listen(PORT, "0.0.0.0", resolve);
     httpServer.once("error", reject);
@@ -97,6 +102,7 @@ async function stopServer(signal) {
   console.log("Received " + signal + "; shutting down playback service");
   if (monitorTimer) clearInterval(monitorTimer);
   if (httpServer) await new Promise((resolve) => httpServer.close(resolve));
+  await roomEventSubscriber.close();
   await mongoose.disconnect();
   process.exit(0);
 }

@@ -3,6 +3,7 @@ const mongoose = require("mongoose");
 const crypto = require("node:crypto");
 const { Room } = require("../services/sessionClient");
 const Song = require("../models/Song");
+const LocalRoom = require("../models/Rooms");
 const { getValidAccessToken } = require("../utils/spotifyAuth");
 const { playNextSong } = require("../services/queuePlayback");
 const { sendApiError } = require("../utils/apiError");
@@ -432,9 +433,18 @@ router.post("/:id/songs/from-spotify", async (req, res) => {
     // for the local room copies - done when initially starting server
     // then having exchange in session_management when deleting or creating rooms
     // playback_logic is subscribed to events from session_management and updates its local copy of rooms accordingly
-    const room = await Room.findById(id);
-    // add right check here - using our own room database
+    // const room = await Room.findById(id);
+    const roomLocalCheck = await LocalRoom.findById(id);
 
+    if (!roomLocalCheck) {
+      return res.status(404).json({
+        error: "Room not found",
+      });
+    }
+
+    // we still need to check if the room exists in the session_management service
+    // because we need the other fields from the room object that are not stored in the local copy
+    const room = await Room.findById(id);
     if (!room) {
       return res.status(404).json({
         error: "Room not found",

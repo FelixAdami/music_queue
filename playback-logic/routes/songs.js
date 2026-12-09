@@ -433,6 +433,7 @@ router.post("/:id/songs/from-spotify", async (req, res) => {
     // then having exchange in session_management when deleting or creating rooms
     // playback_logic is subscribed to events from session_management and updates its local copy of rooms accordingly
     const room = await Room.findById(id);
+    // add right check here - using our own room database
 
     if (!room) {
       return res.status(404).json({

@@ -118,6 +118,17 @@ router.delete("/sessions/:sessionId", async (req, res) => {
     });
   }
 });
+router.get("/rooms", async (_req, res) => {
+  try {
+    const rooms = await Room.find({}, { _id: 1, name: 1 }).lean();
+    return res.json(rooms);
+  } catch (error) {
+    console.error("Internal room list failed:", error.message);
+    return res
+      .status(500)
+      .json({ error: "Could not load rooms", code: "ROOM_LOOKUP_FAILED" });
+  }
+});
 router.get("/rooms/:id", async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id))
     return res

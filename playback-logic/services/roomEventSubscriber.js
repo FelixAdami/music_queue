@@ -17,7 +17,9 @@ let channel = null;
 let connecting = null;
 let reconnectTimer = null;
 let reconnectDelayMs = 1000;
+let brokerReady = false;
 let consumerReady = false;
+let consumeAfterBootstrap = false;
 let closing = false;
 
 class InvalidRoomEventError extends Error {}
@@ -113,9 +115,41 @@ async function processMessage(activeChannel, message) {
   }
 }
 
+async function startConsumer(activeChannel) {
+  if (consumerReady && channel === activeChannel) return;
+
+  await activeChannel.consume(
+    QUEUE_NAME,
+    (message) => {
+      if (message) {
+        void processMessage(activeChannel, message);
+        return;
+      }
+
+      if (channel === activeChannel) {
+        console.error("RabbitMQ cancelled the playback room consumer");
+        activeChannel.close().catch((error) => {
+          console.error("RabbitMQ channel close failed:", error.message);
+        });
+      }
+    },
+    { noAck: false },
+  );
+
+  if (channel !== activeChannel) {
+    throw new Error("RabbitMQ channel closed before consumer setup completed");
+  }
+  consumerReady = true;
+}
+
 async function connect() {
   if (connecting) return connecting;
-  if (consumerReady) return channel;
+  if (brokerReady) {
+    if (consumeAfterBootstrap && !consumerReady) {
+      await startConsumer(channel);
+    }
+    return channel;
+  }
   if (closing) throw new Error("RabbitMQ room consumer is shutting down");
 
   const url = process.env.RABBITMQ_URL;
@@ -130,6 +164,7 @@ async function connect() {
       nextChannel = await nextConnection.createChannel();
       connection = nextConnection;
       channel = nextChannel;
+      brokerReady = false;
       consumerReady = false;
 
       nextConnection.on("error", (error) => {
@@ -139,6 +174,7 @@ async function connect() {
         if (connection !== nextConnection) return;
         connection = null;
         channel = null;
+        brokerReady = false;
         consumerReady = false;
         scheduleReconnect();
       });
@@ -149,6 +185,7 @@ async function connect() {
         if (channel !== nextChannel) return;
         channel = null;
         connection = null;
+        brokerReady = false;
         consumerReady = false;
         nextConnection.close().catch((error) => {
           console.error("RabbitMQ connection close failed:", error.message);
@@ -163,34 +200,18 @@ async function connect() {
       await nextChannel.bindQueue(QUEUE_NAME, EXCHANGE_NAME, "room.created");
       await nextChannel.bindQueue(QUEUE_NAME, EXCHANGE_NAME, "room.deleted");
       await nextChannel.prefetch(1);
-      await nextChannel.consume(
-        QUEUE_NAME,
-        (message) => {
-          if (message) {
-            void processMessage(nextChannel, message);
-            return;
-          }
-
-          if (channel === nextChannel) {
-            console.error("RabbitMQ cancelled the playback room consumer");
-            nextChannel.close().catch((error) => {
-              console.error("RabbitMQ channel close failed:", error.message);
-            });
-          }
-        },
-        { noAck: false },
-      );
-
       if (channel !== nextChannel) {
         throw new Error("RabbitMQ channel closed before consumer setup completed");
       }
-      consumerReady = true;
+      brokerReady = true;
+      if (consumeAfterBootstrap) await startConsumer(nextChannel);
       reconnectDelayMs = 1000;
       return nextChannel;
     } catch (error) {
       if (connection === nextConnection) {
         connection = null;
         channel = null;
+        brokerReady = false;
         consumerReady = false;
       }
       if (nextConnection) {
@@ -213,8 +234,15 @@ async function connect() {
   }
 }
 
+async function startConsuming() {
+  consumeAfterBootstrap = true;
+  const activeChannel = await connect();
+  if (!consumerReady) await startConsumer(activeChannel);
+}
+
 async function close() {
   closing = true;
+  consumeAfterBootstrap = false;
   if (reconnectTimer) {
     clearTimeout(reconnectTimer);
     reconnectTimer = null;
@@ -223,6 +251,7 @@ async function close() {
   const activeConnection = connection;
   connection = null;
   channel = null;
+  brokerReady = false;
   consumerReady = false;
   if (activeConnection) await activeConnection.close();
 }
@@ -231,4 +260,5 @@ module.exports = {
   close,
   connect,
   isConnected,
+  startConsuming,
 };

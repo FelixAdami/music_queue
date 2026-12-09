@@ -60,8 +60,6 @@ services:
       PLAYBACK_SERVICE_URL: http://playback-service:3002
       RABBITMQ_URL: ${RABBITMQ_URL:-amqp://admin:admin@rabbitmq:5672}
     depends_on:
-      playback-service:
-        condition: service_healthy
       rabbitmq:
         condition: service_healthy
     restart: unless-stopped
@@ -119,6 +117,8 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
+      session-management:
+        condition: service_healthy
       rabbitmq:
         condition: service_healthy
     restart: unless-stopped

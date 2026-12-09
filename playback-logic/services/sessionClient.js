@@ -59,6 +59,13 @@ function wrapRoom(data) {
   };
   return room;
 }
+async function getAllRooms() {
+  const rooms = await request("/internal/v1/rooms");
+  if (!Array.isArray(rooms)) {
+    throw new Error("Session management returned an invalid room list");
+  }
+  return rooms;
+}
 const Room = {
   async findById(id) {
     return wrapRoom(
@@ -85,4 +92,4 @@ const Room = {
     );
   },
 };
-module.exports = { Room, request };
+module.exports = { Room, getAllRooms, request };

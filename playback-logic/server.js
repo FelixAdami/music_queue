@@ -10,10 +10,11 @@ const songRoutes = require("./routes/songs");
 const internalRoutes = require("./routes/internal");
 const tunnelRoutes = require("./routes/tunnel");
 
-const { Room } = require("./services/sessionClient");
+const { Room, getAllRooms } = require("./services/sessionClient");
 const HttpSessionStore = require("./services/httpSessionStore");
 const { checkRoomPlayback } = require("./services/playbackMonitor");
 const roomEventSubscriber = require("./services/roomEventSubscriber");
+const LocalRoom = require("./models/Rooms");
 const app = express();
 const PORT = Number(process.env.PORT) || 3002;
 const PLAYBACK_MONGODB_URI = process.env.PLAYBACK_MONGODB_URI;
@@ -72,6 +73,31 @@ app.use((error, _req, res, _next) => {
 let httpServer;
 let monitorTimer;
 let monitorRunning = false;
+
+async function synchronizeRoomCache() {
+  const sourceRooms = await getAllRooms();
+  const rooms = sourceRooms.map((room) => {
+    if (
+      !room ||
+      typeof room !== "object" ||
+      room._id == null ||
+      typeof room.name !== "string" ||
+      !room.name.trim()
+    ) {
+      throw new Error("Session management returned an invalid room");
+    }
+
+    return {
+      _id: String(room._id),
+      name: room.name,
+    };
+  });
+
+  await LocalRoom.deleteMany({});
+  if (rooms.length > 0) await LocalRoom.insertMany(rooms, { ordered: true });
+  console.log("Synchronized " + rooms.length + " rooms from session management");
+}
+
 async function monitorPlayback() {
   if (monitorRunning) return;
   monitorRunning = true;
@@ -90,6 +116,8 @@ async function startServer() {
     throw new Error("INTERNAL_SERVICE_TOKEN is missing");
   await mongoose.connect(PLAYBACK_MONGODB_URI);
   await roomEventSubscriber.connect();
+  await synchronizeRoomCache();
+  await roomEventSubscriber.startConsuming();
   await new Promise((resolve, reject) => {
     httpServer = app.listen(PORT, "0.0.0.0", resolve);
     httpServer.once("error", reject);
@@ -109,7 +137,12 @@ async function stopServer(signal) {
 if (require.main === module) {
   startServer().catch(async (error) => {
     console.error("Failed to start playback service:", error.message);
-    await mongoose.disconnect().catch(() => {});
+    await roomEventSubscriber.close().catch((closeError) => {
+      console.error("Failed to close RabbitMQ room consumer:", closeError.message);
+    });
+    await mongoose.disconnect().catch((disconnectError) => {
+      console.error("Failed to disconnect playback database:", disconnectError.message);
+    });
     process.exit(1);
   });
   process.once("SIGINT", () => void stopServer("SIGINT"));

@@ -99,15 +99,14 @@ router.post("/", requireSpotifyAuth, async (req, res) => {
     });
 
     try {
-      await publishRoomEvent("room.created", room);
-    } catch (error) {
-      console.error("Room created but event publishing failed:", error.message);
-      return res.status(503).json({
-        error: "Room was created but its event could not be published",
-        code: "ROOM_EVENT_PUBLISH_FAILED",
-        roomId: room._id.toString(),
-      });
-    }
+  await publishRoomEvent("room.created", room);
+} catch (error) {
+  console.warn(
+    "Room created but event publishing failed:",
+    room._id.toString(),
+    error.message
+  );
+}
 
     return res.status(201).json(room);
   } catch (error) {
@@ -255,17 +254,16 @@ router.delete("/:id", requireSpotifyAuth, requireRoomHost, async (req, res) => {
     });
 
     if (result.deletedCount > 0) {
-      try {
-        await publishRoomEvent("room.deleted", req.room);
-      } catch (error) {
-        console.error("Room deleted but event publishing failed:", error.message);
-        return res.status(503).json({
-          error: "Room was deleted but its event could not be published",
-          code: "ROOM_EVENT_PUBLISH_FAILED",
-          roomId: roomId.toString(),
-        });
-      }
-    }
+  try {
+    await publishRoomEvent("room.deleted", req.room);
+  } catch (error) {
+    console.warn(
+      "Room deleted but event publishing failed:",
+      roomId.toString(),
+      error.message
+    );
+  }
+}
 
     return res.status(200).json({
       message: "Session ended successfully",

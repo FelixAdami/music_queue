@@ -10,11 +10,11 @@ const songRoutes = require("./routes/songs");
 const internalRoutes = require("./routes/internal");
 const tunnelRoutes = require("./routes/tunnel");
 
-const { Room, getAllRooms } = require("./services/sessionClient");
+const { Room } = require("./services/sessionClient");
 const HttpSessionStore = require("./services/httpSessionStore");
 const { checkRoomPlayback } = require("./services/playbackMonitor");
 const roomEventSubscriber = require("./services/roomEventSubscriber");
-const LocalRoom = require("./models/Rooms");
+const { synchronizeRoomCache } = require("./services/roomCacheSync");
 const app = express();
 const PORT = Number(process.env.PORT) || 3002;
 const PLAYBACK_MONGODB_URI = process.env.PLAYBACK_MONGODB_URI;
@@ -74,29 +74,6 @@ let httpServer;
 let monitorTimer;
 let monitorRunning = false;
 
-async function synchronizeRoomCache() {
-  const sourceRooms = await getAllRooms();
-  const rooms = sourceRooms.map((room) => {
-    if (
-      !room ||
-      typeof room !== "object" ||
-      room._id == null ||
-      typeof room.name !== "string" ||
-      !room.name.trim()
-    ) {
-      throw new Error("Session management returned an invalid room");
-    }
-
-    return {
-      _id: String(room._id),
-      name: room.name,
-    };
-  });
-
-  await LocalRoom.deleteMany({});
-  if (rooms.length > 0) await LocalRoom.insertMany(rooms, { ordered: true });
-  console.log("Synchronized " + rooms.length + " rooms from session management");
-}
 
 async function monitorPlayback() {
   if (monitorRunning) return;

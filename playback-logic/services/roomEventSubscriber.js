@@ -1,5 +1,7 @@
 const amqp = require("amqplib");
 const Room = require("../models/Rooms");
+const { synchronizeRoomCache } = require("./roomCacheSync");
+const { Room: RemoteRoom } = require("./sessionClient");
 
 const EXCHANGE_NAME = "room.events";
 const EXCHANGE_TYPE = "topic";
@@ -80,16 +82,31 @@ function decodeRoomEvent(message) {
 }
 
 async function applyRoomEvent(event) {
-  if (event.eventType === "room.created") {
-    await Room.replaceOne(
-      { _id: event.roomId },
-      { _id: event.roomId, name: event.room.name },
-      { upsert: true, runValidators: true },
-    );
+  let room;
+
+  try {
+    room = await RemoteRoom.findById(event.roomId);
+  } catch (error) {
+    if (error.statusCode !== 404) {
+      throw error;
+    }
+
+    room = null;
+  }
+
+  if (!room) {
+    await Room.deleteOne({ _id: event.roomId });
     return;
   }
 
-  await Room.deleteOne({ _id: event.roomId });
+  await Room.replaceOne(
+    { _id: event.roomId },
+    {
+      _id: event.roomId,
+      name: room.name,
+    },
+    { upsert: true, runValidators: true },
+  );
 }
 
 async function processMessage(activeChannel, message) {
@@ -204,9 +221,17 @@ async function connect() {
         throw new Error("RabbitMQ channel closed before consumer setup completed");
       }
       brokerReady = true;
-      if (consumeAfterBootstrap) await startConsumer(nextChannel);
-      reconnectDelayMs = 1000;
-      return nextChannel;
+
+if (consumeAfterBootstrap) {
+  console.log("RabbitMQ reconnected. Synchronizing room cache...");
+
+  await synchronizeRoomCache();
+
+  await startConsumer(nextChannel);
+}
+
+reconnectDelayMs = 1000;
+return nextChannel;
     } catch (error) {
       if (connection === nextConnection) {
         connection = null;

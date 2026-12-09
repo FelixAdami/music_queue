@@ -34,12 +34,15 @@ services:
 
   rabbitmq:
     image: rabbitmq:4-management
+    hostname: rabbitmq
     environment:
       RABBITMQ_DEFAULT_USER: admin
       RABBITMQ_DEFAULT_PASS: admin
     ports:
       - "127.0.0.1:5672:5672"
       - "127.0.0.1:15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
@@ -151,3 +154,6 @@ networks:
     ipam:
       config:
         - subnet: 172.30.50.0/24
+
+volumes:
+  rabbitmq-data:

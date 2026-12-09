@@ -429,27 +429,36 @@ router.post("/:id/songs/from-spotify", async (req, res) => {
       });
     }
 
-    // add local room check here instead of http request
-    // for the local room copies - done when initially starting server
-    // then having exchange in session_management when deleting or creating rooms
-    // playback_logic is subscribed to events from session_management and updates its local copy of rooms accordingly
-    // const room = await Room.findById(id);
-    const roomLocalCheck = await LocalRoom.findById(id);
+    // Check whether the room exists in the local database
+const roomLocalCheck = await LocalRoom.findById(id);
 
-    if (!roomLocalCheck) {
-      return res.status(404).json({
-        error: "Room not found",
-      });
-    }
+// Fetch authoritative room data from session management
+let room;
 
-    // we still need to check if the room exists in the session_management service
-    // because we need the other fields from the room object that are not stored in the local copy
-    const room = await Room.findById(id);
-    if (!room) {
-      return res.status(404).json({
-        error: "Room not found",
-      });
-    }
+try {
+  room = await Room.findById(id);
+} catch (error) {
+  if (error.statusCode === 404) {
+    return res.status(404).json({
+      error: "Room not found",
+    });
+  }
+
+  return res.status(503).json({
+    error: "Session management service unavailable",
+  });
+}
+
+if (!room) {
+  return res.status(404).json({
+    error: "Room not found",
+  });
+}
+
+// Handle delayed RabbitMQ events
+if (!roomLocalCheck) {
+  console.warn("Room exists but local cache is not synchronized:", id);
+}
 
     if (!canAddSongs(req, room)) {
       return res.status(403).json({

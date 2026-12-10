@@ -7,6 +7,7 @@ const {
 
 // Rooms currently switching songs
 const switchingRooms = new Set();
+const spotifyTestMode = process.env.SPOTIFY_TEST_MODE === "true";
 
 async function playNextSong(room) {
   const roomId = room._id.toString();
@@ -34,50 +35,54 @@ async function playNextSong(room) {
       return null;
     }
 
-    // Get the host's Spotify access token
-    const accessToken = await getValidAccessToken(room.hostSpotifyId);
+    if (!spotifyTestMode) {
+      // Get the host's Spotify access token
+      const accessToken = await getValidAccessToken(room.hostSpotifyId);
 
-    // Find an available Spotify Connect device
-    const device = await findSpotifyDevice(room.hostSpotifyId);
+      // Find an available Spotify Connect device
+      const device = await findSpotifyDevice(room.hostSpotifyId);
 
-    if (!device) {
-      throw new Error(
-        "No Spotify device available. Open Spotify on your PC or phone and try again.",
-      );
-    }
+      if (!device) {
+        throw new Error(
+          "No Spotify device available. Open Spotify on your PC or phone and try again.",
+        );
+      }
 
-    // Activate the device only if it is not already active
-    if (!device.is_active) {
-      await transferSpotifyPlayback(room.hostSpotifyId, device.id);
-    }
+      // Activate the device only if it is not already active
+      if (!device.is_active) {
+        await transferSpotifyPlayback(room.hostSpotifyId, device.id);
+      }
 
-    // Start the next song on the selected device
-    const spotifyResponse = await fetch(
-      `https://api.spotify.com/v1/me/player/play?device_id=${encodeURIComponent(device.id)}`,
-      {
-        method: "PUT",
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          "Content-Type": "application/json",
+      // Start the next song on the selected device
+      const spotifyResponse = await fetch(
+        `https://api.spotify.com/v1/me/player/play?device_id=${encodeURIComponent(device.id)}`,
+        {
+          method: "PUT",
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            uris: [`spotify:track:${nextSong.spotifyId}`],
+          }),
         },
-        body: JSON.stringify({
-          uris: [`spotify:track:${nextSong.spotifyId}`],
-        }),
-      },
-    );
-
-    if (!spotifyResponse.ok) {
-      const details = await spotifyResponse.text();
-
-      console.error(
-        "Spotify playback failed:",
-        spotifyResponse.status,
-        details,
       );
 
-      throw new Error(
-        `Could not start Spotify playback (${spotifyResponse.status})`,
-      );
+      if (!spotifyResponse.ok) {
+        const details = await spotifyResponse.text();
+
+        console.error(
+          "Spotify playback failed:",
+          spotifyResponse.status,
+          details,
+        );
+
+        throw new Error(
+          `Could not start Spotify playback (${spotifyResponse.status})`,
+        );
+      }
+    } else {
+      console.info(`Test mode: simulating playback for ${nextSong.title}`);
     }
 
     // Mark the song as played only after successful playback request

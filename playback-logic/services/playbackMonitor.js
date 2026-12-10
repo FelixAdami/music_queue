@@ -5,6 +5,68 @@ const { Room } = require("./sessionClient");
 
 const playbackStates = new Map();
 const switchingRooms = new Set();
+const spotifyTestMode = process.env.SPOTIFY_TEST_MODE === "true";
+const simulatedSongDurationMs = 60 * 1000;
+
+function getSimulatedProgressMs(room, now) {
+  const updatedAt = room.playbackPositionUpdatedAt
+    ? new Date(room.playbackPositionUpdatedAt).getTime()
+    : Number.NaN;
+
+  if (!Number.isFinite(updatedAt)) return null;
+
+  const savedPositionMs = Number.isFinite(room.playbackPositionMs)
+    ? Math.max(0, Math.floor(room.playbackPositionMs))
+    : 0;
+
+  return savedPositionMs + Math.max(0, now - updatedAt);
+}
+
+async function checkSimulatedPlayback(room, roomId) {
+  if (!room.currentSongId || !room.lastSpotifyTrackId || room.isPaused) {
+    playbackStates.delete(roomId);
+    return;
+  }
+
+  const now = Date.now();
+  if (getSimulatedProgressMs(room, now) === null) {
+    room.playbackPositionMs = Number.isFinite(room.playbackPositionMs)
+      ? Math.max(0, Math.floor(room.playbackPositionMs))
+      : 0;
+    room.playbackPositionUpdatedAt = new Date(now);
+    await room.save();
+    return;
+  }
+
+  if (getSimulatedProgressMs(room, now) < simulatedSongDurationMs) return;
+
+  const latestRoom = await Room.findById(room._id);
+  if (
+    !latestRoom ||
+    latestRoom.isPaused ||
+    latestRoom.currentSongId?.toString() !== room.currentSongId.toString() ||
+    latestRoom.lastSpotifyTrackId !== room.lastSpotifyTrackId ||
+    getSimulatedProgressMs(latestRoom, Date.now()) < simulatedSongDurationMs
+  ) {
+    return;
+  }
+
+  console.log(`Room ${roomId}: Simulated song ended`);
+  const nextSong = await playNextSong(latestRoom);
+
+  if (nextSong) {
+    console.log(`Room ${roomId}: Automatically started ${nextSong.title}`);
+  } else {
+    latestRoom.currentSongId = null;
+    latestRoom.lastSpotifyTrackId = null;
+    latestRoom.playbackPositionMs = 0;
+    latestRoom.playbackPositionUpdatedAt = null;
+    await latestRoom.save();
+    console.log(`Room ${roomId}: Queue is empty`);
+  }
+
+  playbackStates.delete(roomId);
+}
 
 async function checkRoomPlayback(room) {
   const roomId = room.id;
@@ -15,6 +77,11 @@ async function checkRoomPlayback(room) {
   switchingRooms.add(roomId);
 
   try {
+    if (spotifyTestMode) {
+      await checkSimulatedPlayback(room, roomId);
+      return;
+    }
+
     if (!room.currentSongId || !room.lastSpotifyTrackId || room.isPaused) {
       playbackStates.delete(roomId);
       return;

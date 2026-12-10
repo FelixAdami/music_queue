@@ -10,6 +10,7 @@ const { sendApiError } = require("../utils/apiError");
 const { getSongGenre } = require("../services/genreClient");
 
 const router = express.Router();
+const spotifyTestMode = process.env.SPOTIFY_TEST_MODE === "true";
 
 // Check whether the user can add songs to this room
 function canAddSongs(req, room) {
@@ -747,6 +748,30 @@ router.put("/:id/playback/pause", async (req, res) => {
       });
     }
 
+    if (spotifyTestMode) {
+      const now = new Date();
+      const savedPositionMs = Number.isFinite(room.playbackPositionMs)
+        ? Math.max(0, Math.floor(room.playbackPositionMs))
+        : 0;
+      const updatedAt = room.playbackPositionUpdatedAt
+        ? new Date(room.playbackPositionUpdatedAt).getTime()
+        : Number.NaN;
+      const elapsedMs =
+        !room.isPaused && Number.isFinite(updatedAt)
+          ? Math.max(0, now.getTime() - updatedAt)
+          : 0;
+
+      room.isPaused = true;
+      room.playbackPositionMs = savedPositionMs + elapsedMs;
+      room.playbackPositionUpdatedAt = now;
+      await room.save();
+
+      return res.status(200).json({
+        message: "Playback paused",
+        positionMs: room.playbackPositionMs,
+      });
+    }
+
     const accessToken = await getValidAccessToken(req.session.spotifyUserId);
 
     // Get the current playback position before pausing
@@ -843,6 +868,17 @@ router.put("/:id/playback/resume", async (req, res) => {
       return res.status(409).json({
         error: "No current song to resume",
         code: "NO_CURRENT_SONG",
+      });
+    }
+
+    if (spotifyTestMode) {
+      room.isPaused = false;
+      room.playbackPositionUpdatedAt = new Date();
+      await room.save();
+
+      return res.status(200).json({
+        message: "Playback resumed",
+        restored: false,
       });
     }
 

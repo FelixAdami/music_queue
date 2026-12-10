@@ -6,6 +6,10 @@ const router = express.Router();
 let cachedAccessToken = null;
 let tokenExpiresAt = 0;
 
+const spotifyTestMode = process.env.SPOTIFY_TEST_MODE === "true";
+const fakeSpotifyBaseUrl =
+  process.env.SPOTIFY_FAKE_BASE_URL || "http://127.0.0.1:5001";
+
 async function getAppAccessToken() {
   // Reuse the token if it is still valid
   if (cachedAccessToken && Date.now() < tokenExpiresAt) {
@@ -14,19 +18,34 @@ async function getAppAccessToken() {
 
   const clientId = process.env.SPOTIFY_CLIENT_ID;
   const clientSecret = process.env.SPOTIFY_CLIENT_SECRET;
+  const accountsBaseUrl = (
+    spotifyTestMode
+      ? fakeSpotifyBaseUrl
+      : process.env.SPOTIFY_ACCOUNTS_BASE_URL || "https://accounts.spotify.com"
+  ).replace(/\/+$/, "");
 
-  if (!clientId || !clientSecret) {
+  if (
+    (!clientId || !clientSecret) &&
+    !spotifyTestMode &&
+    !process.env.SPOTIFY_ACCOUNTS_BASE_URL
+  ) {
     throw new Error("Spotify configuration missing");
   }
+  if (Boolean(clientId) !== Boolean(clientSecret)) {
+    throw new Error("Spotify client ID and secret must both be configured");
+  }
 
-  const tokenResponse = await fetch("https://accounts.spotify.com/api/token", {
+  const tokenHeaders = {
+    "Content-Type": "application/x-www-form-urlencoded",
+  };
+  if (clientId && clientSecret) {
+    tokenHeaders.Authorization =
+      "Basic " + Buffer.from(`${clientId}:${clientSecret}`).toString("base64");
+  }
+
+  const tokenResponse = await fetch(`${accountsBaseUrl}/api/token`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded",
-      Authorization:
-        "Basic " +
-        Buffer.from(`${clientId}:${clientSecret}`).toString("base64"),
-    },
+    headers: tokenHeaders,
     body: new URLSearchParams({
       grant_type: "client_credentials",
     }),
@@ -59,10 +78,7 @@ async function getAppAccessToken() {
 
 // Search Spotify tracks
 router.get("/search", async (req, res) => {
-  if (
-    req.get("X-Public-Request") === "1" &&
-    !req.session?.joinedRoomId
-  ) {
+  if (req.get("X-Public-Request") === "1" && !req.session?.joinedRoomId) {
     return res.status(403).json({
       error: "Please join a room first",
     });
@@ -92,15 +108,28 @@ router.get("/search", async (req, res) => {
       type: "track",
       limit: "10",
     });
+    const spotifyApiBaseUrl = (
+      spotifyTestMode
+        ? fakeSpotifyBaseUrl
+        : process.env.SPOTIFY_API_BASE_URL || "https://api.spotify.com"
+    ).replace(/\/+$/, "");
+    const searchUrl = `${spotifyApiBaseUrl}/v1/search?${searchParams}`;
 
-    const searchResponse = await fetch(
-      `https://api.spotify.com/v1/search?${searchParams}`,
+    console.info(
+      spotifyTestMode
+        ? "Searching fake Spotify for:"
+        : "Searching Spotify for:",
       {
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },
+        method: "GET",
+        url: searchUrl,
       },
     );
+
+    const searchResponse = await fetch(searchUrl, {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    });
 
     if (!searchResponse.ok) {
       console.error("Spotify search failed:", searchResponse.status);

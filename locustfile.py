@@ -2,8 +2,10 @@ import random
 
 from locust import HttpUser, constant, events, task
 from locust.exception import StopUser
+from requests.exceptions import RequestException
 
 room = []
+room_clients = {}
 
 
 def get_room_id():
@@ -12,12 +14,31 @@ def get_room_id():
 
 @events.test_stop.add_listener
 def tear_down_environment(environment, **kwargs):
-    for room_id in room:
-        response = environment.runner.client.delete(f"/api/rooms/{room_id}")
-        if response.status_code != 200:
-            print(f"Failed to delete room {room_id} during teardown")
-    # Clear the room list when the test stops
-    room.clear()
+    try:
+        for room_id, client in list(room_clients.items()):
+            try:
+                with client.delete(
+                    f"/api/rooms/{room_id}",
+                    name="/api/rooms/:id",
+                    catch_response=True,
+                ) as response:
+                    if response.status_code == 200:
+                        response.success()
+                    else:
+                        response.failure(
+                            f"Failed to delete room {room_id} during teardown"
+                        )
+                        print(
+                            f"Failed to delete room {room_id} during teardown: "
+                            f"HTTP {response.status_code}"
+                        )
+            except RequestException as error:
+                print(
+                    f"Failed to delete room {room_id} during teardown: {error}"
+                )
+    finally:
+        room.clear()
+        room_clients.clear()
 
 
 class HostUser(HttpUser):
@@ -44,6 +65,7 @@ class HostUser(HttpUser):
         room_id = response.json()["_id"]
         room.append(room_id)
         self.room_ids.append(room_id)
+        room_clients[room_id] = self.client
 
     #def on_stop(self):
     #    for room_id in self.room_ids:

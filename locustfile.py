@@ -88,7 +88,10 @@ class GuestUser(HttpUser):
             return
 
         room_id = get_room_id()
-        response = self.client.post(f"/api/rooms/{room_id}/join")
+        response = self.client.post(
+            f"/api/rooms/{room_id}/join",
+            name="/api/rooms/:id/join",
+        )
         if response.status_code != 200:
             raise StopUser(f"Failed to join room {room_id}")
 
@@ -122,6 +125,7 @@ class GuestUser(HttpUser):
         with self.client.post(
             f"/api/rooms/{self.room_id}/songs/from-spotify",
             json={"spotifyId": song["spotifyId"]},
+            name="/api/rooms/:id/songs/from-spotify",
             catch_response=True,
         ) as response:
             if response.status_code in (200, 201):

@@ -5,5 +5,4 @@ node_modules/
 .venv/
 .venv-locust/
 __pycache__/
-locust-test1.txt/
-locust-test2.txt/
+locust-test*.txt

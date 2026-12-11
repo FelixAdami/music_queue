@@ -3,3 +3,5 @@ node_modules/
 .env.*
 !.env.example
 .venv/
+.venv-locust/
+__pycache__/

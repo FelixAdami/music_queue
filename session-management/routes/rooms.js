@@ -216,7 +216,10 @@ router.get(
     try {
       const room = req.room;
 
-      const playback = await getPlaybackStatus(room.hostSpotifyId);
+      const playback = await getPlaybackStatus(
+        room.hostSpotifyId,
+        room._id.toString(),
+      );
 
       const isCurrentTrack = Boolean(
         room.currentSongId &&

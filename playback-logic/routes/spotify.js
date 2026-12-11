@@ -6,9 +6,27 @@ const { getValidAccessToken } = require("../utils/spotifyAuth");
 const { sendApiError } = require("../utils/apiError");
 
 const router = express.Router();
+const spotifyTestMode = process.env.SPOTIFY_TEST_MODE === "true";
+
+function getTestSpotifyUserId(req) {
+  if (
+    typeof req.session.spotifyUserId !== "string" ||
+    !req.session.spotifyUserId.startsWith("test:")
+  ) {
+    req.session.spotifyUserId = `test:${crypto.randomBytes(16).toString("hex")}`;
+  }
+
+  return req.session.spotifyUserId;
+}
 
 // 1. Redirect user to Spotify login
 router.get("/login", (req, res) => {
+  if (spotifyTestMode) {
+    return res
+      .status(404)
+      .json({ error: "Spotify login is disabled in test mode" });
+  }
+
   const state = crypto.randomBytes(16).toString("hex");
 
   // Save state in a cookie for CSRF protection
@@ -33,6 +51,12 @@ router.get("/login", (req, res) => {
 
 // 2. Handle Spotify authorization callback
 router.get("/callback", async (req, res) => {
+  if (spotifyTestMode) {
+    return res
+      .status(404)
+      .json({ error: "Spotify login is disabled in test mode" });
+  }
+
   const { code, state, error } = req.query;
 
   // Read state from cookie
@@ -187,6 +211,15 @@ router.get("/callback", async (req, res) => {
 
 // 8. Get currently authenticated Spotify user
 router.get("/me", async (req, res) => {
+  if (spotifyTestMode) {
+    return res.json({
+      id: getTestSpotifyUserId(req),
+      displayName: "Test Host",
+      image: null,
+      testMode: true,
+    });
+  }
+
   // Check if the user has a Spotify session
   if (!req.session?.spotifyUserId) {
     return res.status(401).json({
@@ -233,6 +266,10 @@ router.get("/devices", async (req, res) => {
     });
   }
 
+  if (spotifyTestMode) {
+    return res.json({ devices: [] });
+  }
+
   try {
     const accessToken = await getValidAccessToken(req.session.spotifyUserId);
 
@@ -276,6 +313,10 @@ router.put("/play", async (req, res) => {
     });
   }
 
+  if (spotifyTestMode) {
+    return res.json({ message: "Playback started (simulated)" });
+  }
+
   try {
     const accessToken = await getValidAccessToken(req.session.spotifyUserId);
 
@@ -314,6 +355,10 @@ router.put("/pause", async (req, res) => {
     });
   }
 
+  if (spotifyTestMode) {
+    return res.json({ message: "Playback paused (simulated)" });
+  }
+
   try {
     const accessToken = await getValidAccessToken(req.session.spotifyUserId);
 
@@ -349,6 +394,10 @@ router.put("/resume", async (req, res) => {
     });
   }
 
+  if (spotifyTestMode) {
+    return res.json({ message: "Playback resumed (simulated)" });
+  }
+
   try {
     const accessToken = await getValidAccessToken(req.session.spotifyUserId);
 
@@ -378,6 +427,10 @@ router.put("/resume", async (req, res) => {
 });
 
 router.get("/playback/status", async (req, res) => {
+  if (spotifyTestMode) {
+    return res.json({ isPlaying: false, track: null });
+  }
+
   try {
     const spotifyUserId = req.session?.spotifyUserId;
 

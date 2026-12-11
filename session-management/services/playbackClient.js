@@ -37,10 +37,10 @@ async function request(path, { method = "GET", body } = {}) {
   return payload;
 }
 
-const getPlaybackStatus = (spotifyUserId) =>
+const getPlaybackStatus = (spotifyUserId, roomId) =>
   request("/internal/v1/playback/status", {
     method: "POST",
-    body: { spotifyUserId },
+    body: { spotifyUserId, roomId },
   });
 const deleteRoomSongs = (roomId) =>
   request("/internal/v1/rooms/" + encodeURIComponent(roomId) + "/songs", {

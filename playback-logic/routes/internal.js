@@ -1,8 +1,10 @@
 const express = require("express");
 const mongoose = require("mongoose");
+const { Room } = require("../services/sessionClient");
 const { getSpotifyPlaybackStatus } = require("../services/spotifyPlayback");
 const { deleteSongsForRoom } = require("../services/songDeletion");
 const router = express.Router();
+const spotifyTestMode = process.env.SPOTIFY_TEST_MODE === "true";
 function requireInternalService(req, res, next) {
   const token = process.env.INTERNAL_SERVICE_TOKEN;
   if (!token)
@@ -19,13 +21,35 @@ function requireInternalService(req, res, next) {
 }
 router.use(requireInternalService);
 router.post("/playback/status", async (req, res) => {
-  const { spotifyUserId } = req.body || {};
+  const { spotifyUserId, roomId } = req.body || {};
   if (typeof spotifyUserId !== "string" || !spotifyUserId.trim())
     return res.status(400).json({
       error: "Spotify user ID is required",
       code: "INVALID_SPOTIFY_USER",
     });
   try {
+    if (spotifyTestMode) {
+      if (typeof roomId !== "string" || !mongoose.isValidObjectId(roomId))
+        return res.status(400).json({
+          error: "Valid room ID is required in test mode",
+          code: "INVALID_ROOM_ID",
+        });
+
+      const room = await Room.findById(roomId);
+      if (!room)
+        return res.status(404).json({
+          error: "Room not found",
+          code: "ROOM_NOT_FOUND",
+        });
+
+      return res.json({
+        isPlaying: Boolean(room.currentSongId && !room.isPaused),
+        spotifyId: room.lastSpotifyTrackId ?? null,
+        progressMs: room.playbackPositionMs ?? 0,
+        durationMs: null,
+      });
+    }
+
     return res.json(await getSpotifyPlaybackStatus(spotifyUserId));
   } catch (error) {
     console.error("Internal Spotify status request failed:", error.message);

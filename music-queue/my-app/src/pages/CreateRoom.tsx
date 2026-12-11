@@ -181,8 +181,9 @@ function CreateRoom() {
           ) : (
             <>
               <p className="create-room-status">
-                Connected to Spotify as{" "}
-                {spotifyUser.displayName || spotifyUser.id}.
+                {spotifyUser.testMode
+                  ? "Test mode is enabled. No Spotify login is required."
+                  : `Connected to Spotify as ${spotifyUser.displayName || spotifyUser.id}.`}
               </p>
 
               <form

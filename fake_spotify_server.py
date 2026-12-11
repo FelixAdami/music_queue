@@ -156,6 +156,29 @@ def search_tracks():
     )
 
 
+@app.get("/v1/tracks/<spotify_id>")
+def get_track(spotify_id):
+    song = next(
+        (song for song in RECORDED_SONGS if song["spotifyId"] == spotify_id),
+        None,
+    )
+    if song is None:
+        return jsonify(error={"status": 404, "message": "Track not found"}), 404
+
+    return jsonify(
+        id=song["spotifyId"],
+        name=song["title"],
+        artists=[{"name": song["artist"]}],
+        duration_ms=song["durationMs"],
+        album={
+            "images": [{"url": song["imageUrl"]}] if song.get("imageUrl") else []
+        },
+        external_urls=(
+            {"spotify": song["spotifyUrl"]} if song.get("spotifyUrl") else {}
+        ),
+    )
+
+
 if __name__ == "__main__":
     app.run(
         host=os.environ.get("FAKE_SPOTIFY_HOST", "127.0.0.1"),

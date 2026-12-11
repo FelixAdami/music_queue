@@ -16,6 +16,7 @@ export type SpotifyUser = {
   id: string;
   displayName?: string;
   image: string | null;
+  testMode?: boolean;
 };
 
 export type RoomHostStatus = {

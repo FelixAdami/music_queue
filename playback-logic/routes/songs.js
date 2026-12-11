@@ -11,6 +11,15 @@ const { getSongGenre } = require("../services/genreClient");
 
 const router = express.Router();
 const spotifyTestMode = process.env.SPOTIFY_TEST_MODE === "true";
+const fakeSpotifyBaseUrl = (
+  process.env.SPOTIFY_FAKE_BASE_URL || "http://127.0.0.1:5001"
+).replace(/\/+$/, "");
+const spotifyAccountsBaseUrl = spotifyTestMode
+  ? fakeSpotifyBaseUrl
+  : "https://accounts.spotify.com";
+const spotifyApiBaseUrl = spotifyTestMode
+  ? fakeSpotifyBaseUrl
+  : "https://api.spotify.com";
 
 // Check whether the user can add songs to this room
 function canAddSongs(req, room) {
@@ -485,18 +494,22 @@ if (!roomLocalCheck) {
     }
 
     // Request Spotify app access token
+    const tokenHeaders = {
+      "Content-Type": "application/x-www-form-urlencoded",
+    };
+    if (!spotifyTestMode) {
+      tokenHeaders.Authorization =
+        "Basic " +
+        Buffer.from(
+          `${process.env.SPOTIFY_CLIENT_ID}:${process.env.SPOTIFY_CLIENT_SECRET}`,
+        ).toString("base64");
+    }
+
     const tokenResponse = await fetch(
-      "https://accounts.spotify.com/api/token",
+      `${spotifyAccountsBaseUrl}/api/token`,
       {
         method: "POST",
-        headers: {
-          "Content-Type": "application/x-www-form-urlencoded",
-          Authorization:
-            "Basic " +
-            Buffer.from(
-              `${process.env.SPOTIFY_CLIENT_ID}:${process.env.SPOTIFY_CLIENT_SECRET}`,
-            ).toString("base64"),
-        },
+        headers: tokenHeaders,
         body: new URLSearchParams({
           grant_type: "client_credentials",
         }),
@@ -519,7 +532,7 @@ if (!roomLocalCheck) {
 
     // Fetch track information from Spotify
     const trackResponse = await fetch(
-      `https://api.spotify.com/v1/tracks/${spotifyId}`,
+      `${spotifyApiBaseUrl}/v1/tracks/${spotifyId}`,
       {
         headers: {
           Authorization: `Bearer ${tokenData.access_token}`,

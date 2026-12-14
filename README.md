@@ -37,6 +37,34 @@ The project combines a microservice-based backend, AI-powered music analysis and
 ![LM Studio](https://img.shields.io/badge/LM_Studio-6C47FF?style=flat-square)
 ![Locust](https://img.shields.io/badge/Locust-00A67E?style=flat-square)
 
+
+## 📸 Screenshots
+
+### Host Dashboard
+
+Manage music sessions, control playback and share rooms via QR codes.
+
+![Host Dashboard](docs/screenshots/host-dashboard.png)
+
+### Guest View
+
+Join a shared session and add songs to the queue.
+
+![Guest View](docs/screenshots/guest-view.png)
+
+### Spotify Song Search
+
+Search for tracks and add them to the shared music queue.
+
+![Song Search](docs/screenshots/song-search.png)
+
+### AI-Powered Genre & Theme Analysis
+
+Analyze song lyrics using a locally hosted large language model to identify musical genres and lyrical themes.
+
+![Genre Analysis](docs/screenshots/genre-analysis.png)
+
+
 ## 🏗️ System Architecture
 
 The application follows a microservice-based architecture, separating session management, playback logic and AI-powered genre analysis into independent services.

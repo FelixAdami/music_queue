@@ -44,7 +44,7 @@ The project combines a microservice-based backend, AI-powered music analysis and
 
 Manage music sessions, control playback and share rooms via QR codes.
 
-![Host Dashboard](docs/screenshots/host-dashboard.png)
+![Host Dashboard](docs/screenshots/host-dashboard-blurry.png)
 
 ### Guest View
 
